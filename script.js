@@ -1,5 +1,7 @@
-// API Configuration
-const API_KEY = 'dc1487ab17c9441a815140627251809'; // Replace with your WeatherAPI key
+import { buildForecastUrl, parseFavorites, weatherIconUrl } from "./weather-utils.mjs";
+
+// API Configuration is supplied by the ignored local config.js file.
+const API_KEY = window.WEATHER_API_KEY || "";
 const DEFAULT_CITY = 'Pune';
 
 // DOM Elements
@@ -173,10 +175,7 @@ function requestLocation() {
 async function fetchWeatherData(city) {
     showLoading(true);
     try {
-        const units = getSelectedUnit();
-        const response = await fetch(
-            `https://api.weatherapi.com/v1/forecast.json?key=${API_KEY}&q=${encodeURIComponent(city)}&days=7&aqi=yes&alerts=no`
-        );
+        const response = await fetch(buildForecastUrl(city, API_KEY));
         
         if (!response.ok) {
             throw new Error('Weather data not found');
@@ -203,10 +202,7 @@ async function fetchWeatherData(city) {
 async function fetchWeatherByCoords(lat, lon) {
     showLoading(true);
     try {
-        const units = getSelectedUnit();
-        const response = await fetch(
-            `https://api.weatherapi.com/v1/forecast.json?key=${API_KEY}&q=${lat},${lon}&days=7&aqi=yes&alerts=no`
-        );
+        const response = await fetch(buildForecastUrl(`${lat},${lon}`, API_KEY));
         
         if (!response.ok) {
             throw new Error('Weather data not found');
@@ -297,12 +293,20 @@ function updateHourlyForecast(hourlyData, isMetric) {
         
         const hourCard = document.createElement('div');
         hourCard.className = 'hourly-card';
-        hourCard.innerHTML = `
-            <div class="hourly-time">${index === 0 ? 'Now' : `${time}:00`}</div>
-            <img class="hourly-icon" src="https:${hour.condition.icon}" alt="${hour.condition.text}">
-            <div class="hourly-temp">${Math.round(temp)}°</div>
-            <div class="hourly-desc">${hour.chance_of_rain}%</div>
-        `;
+        const timeLabel = document.createElement('div');
+        timeLabel.className = 'hourly-time';
+        timeLabel.textContent = index === 0 ? 'Now' : `${time}:00`;
+        const icon = document.createElement('img');
+        icon.className = 'hourly-icon';
+        icon.src = weatherIconUrl(hour.condition.icon);
+        icon.alt = String(hour.condition.text || 'Weather');
+        const temperature = document.createElement('div');
+        temperature.className = 'hourly-temp';
+        temperature.textContent = `${Math.round(temp)}°`;
+        const rainChance = document.createElement('div');
+        rainChance.className = 'hourly-desc';
+        rainChance.textContent = `${Number(hour.chance_of_rain) || 0}%`;
+        hourCard.append(timeLabel, icon, temperature, rainChance);
         container.appendChild(hourCard);
     });
 }
@@ -322,16 +326,29 @@ function updateWeeklyForecast(forecastData, isMetric) {
         
         const weeklyCard = document.createElement('div');
         weeklyCard.className = 'weekly-card';
-        weeklyCard.innerHTML = `
-            <div class="weekly-day">${dayName}</div>
-            <img class="weekly-icon" src="https:${day.day.condition.icon}" alt="${day.day.condition.text}">
-            <div class="weekly-desc">${day.day.condition.text}</div>
-            <div class="weekly-temps">
-                <span class="weekly-high">${Math.round(maxTemp)}°</span>
-                <span class="weekly-low">${Math.round(minTemp)}°</span>
-            </div>
-            <div class="weekly-rain">${day.day.daily_chance_of_rain}%</div>
-        `;
+        const dayLabel = document.createElement('div');
+        dayLabel.className = 'weekly-day';
+        dayLabel.textContent = dayName;
+        const icon = document.createElement('img');
+        icon.className = 'weekly-icon';
+        icon.src = weatherIconUrl(day.day.condition.icon);
+        icon.alt = String(day.day.condition.text || 'Weather');
+        const description = document.createElement('div');
+        description.className = 'weekly-desc';
+        description.textContent = String(day.day.condition.text || '');
+        const temperatures = document.createElement('div');
+        temperatures.className = 'weekly-temps';
+        const high = document.createElement('span');
+        high.className = 'weekly-high';
+        high.textContent = `${Math.round(maxTemp)}°`;
+        const low = document.createElement('span');
+        low.className = 'weekly-low';
+        low.textContent = `${Math.round(minTemp)}°`;
+        temperatures.append(high, low);
+        const rainChance = document.createElement('div');
+        rainChance.className = 'weekly-rain';
+        rainChance.textContent = `${Number(day.day.daily_chance_of_rain) || 0}%`;
+        weeklyCard.append(dayLabel, icon, description, temperatures, rainChance);
         container.appendChild(weeklyCard);
     });
 }
@@ -463,7 +480,7 @@ function toggleFavorites() {
 }
 
 function loadFavorites() {
-    const favorites = JSON.parse(localStorage.getItem('weatherFavorites') || '[]');
+    const favorites = parseFavorites(localStorage.getItem('weatherFavorites'));
     const container = elements.favoritesList;
     const noFavorites = elements.noFavorites;
     
@@ -479,15 +496,25 @@ function loadFavorites() {
     favorites.forEach((fav, index) => {
         const favItem = document.createElement('div');
         favItem.className = 'favorite-item';
-        favItem.innerHTML = `
-            <div class="favorite-info">
-                <div class="favorite-name">${fav.name}</div>
-                <div class="favorite-coords">${fav.lat.toFixed(2)}°, ${fav.lon.toFixed(2)}°</div>
-            </div>
-            <button class="remove-favorite" onclick="removeFavorite(${index})">
-                <i class="fas fa-times"></i>
-            </button>
-        `;
+        const info = document.createElement('div');
+        info.className = 'favorite-info';
+        const name = document.createElement('div');
+        name.className = 'favorite-name';
+        name.textContent = fav.name;
+        const coordinates = document.createElement('div');
+        coordinates.className = 'favorite-coords';
+        coordinates.textContent = `${fav.lat.toFixed(2)}°, ${fav.lon.toFixed(2)}°`;
+        info.append(name, coordinates);
+        const removeButton = document.createElement('button');
+        removeButton.className = 'remove-favorite';
+        removeButton.type = 'button';
+        removeButton.setAttribute('aria-label', `Remove ${fav.name} from favorites`);
+        removeButton.innerHTML = '<i class="fas fa-times"></i>';
+        removeButton.addEventListener('click', (event) => {
+            event.stopPropagation();
+            removeFavorite(index);
+        });
+        favItem.append(info, removeButton);
         
         favItem.addEventListener('click', (e) => {
             if (!e.target.closest('.remove-favorite')) {
@@ -503,7 +530,7 @@ function loadFavorites() {
 function addCurrentLocationToFavorites() {
     if (!currentLocation) return;
     
-    const favorites = JSON.parse(localStorage.getItem('weatherFavorites') || '[]');
+    const favorites = parseFavorites(localStorage.getItem('weatherFavorites'));
     
     // Check if already exists
     const exists = favorites.some(fav => 
@@ -536,7 +563,7 @@ function addCurrentLocationToFavorites() {
 }
 
 function removeFavorite(index) {
-    const favorites = JSON.parse(localStorage.getItem('weatherFavorites') || '[]');
+    const favorites = parseFavorites(localStorage.getItem('weatherFavorites'));
     favorites.splice(index, 1);
     localStorage.setItem('weatherFavorites', JSON.stringify(favorites));
     loadFavorites();
