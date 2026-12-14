@@ -44,3 +44,23 @@ export function weatherIconUrl(iconPath) {
         return "";
     }
 }
+
+export function formatUsEpaIndex(value) {
+    if (value === null || value === undefined || value === "") {
+        return { value: "Unavailable", label: "Unavailable", description: "Air quality data is not available" };
+    }
+    const index = Number(value);
+    const categories = {
+        1: ["Good", "Air quality is satisfactory"],
+        2: ["Moderate", "Air quality is acceptable"],
+        3: ["Unhealthy for Sensitive Groups", "Sensitive people may experience health effects"],
+        4: ["Unhealthy", "Everyone may begin to experience health effects"],
+        5: ["Very Unhealthy", "Health alert: everyone may experience more serious effects"],
+        6: ["Hazardous", "Health warning: everyone may experience serious health effects"],
+    };
+    if (!Number.isInteger(index) || !categories[index]) {
+        return { value: "Unavailable", label: "Unavailable", description: "Air quality data is not available" };
+    }
+    const [label, description] = categories[index];
+    return { value: index, label, description };
+}
