@@ -1,4 +1,4 @@
-import { buildForecastUrl, parseFavorites, weatherIconUrl } from "./weather-utils.mjs";
+import { buildForecastUrl, formatUsEpaIndex, parseFavorites, weatherIconUrl } from "./weather-utils.mjs";
 
 // API Configuration is supplied by the ignored local config.js file.
 const API_KEY = window.WEATHER_API_KEY || "";
@@ -354,33 +354,21 @@ function updateWeeklyForecast(forecastData, isMetric) {
 }
 
 function updateAirQuality(aqiData) {
-    const aqi = Math.round(aqiData.us_epa_index || 50);
-    let aqiLabel = 'Good';
-    let aqiDescription = 'Air quality is satisfactory';
-    
-    if (aqi <= 50) {
-        aqiLabel = 'Good';
-        aqiDescription = 'Air quality is satisfactory';
-    } else if (aqi <= 100) {
-        aqiLabel = 'Moderate';
-        aqiDescription = 'Air quality is acceptable';
-    } else if (aqi <= 150) {
-        aqiLabel = 'Unhealthy for Sensitive Groups';
-        aqiDescription = 'May cause issues for sensitive individuals';
-    } else {
-        aqiLabel = 'Unhealthy';
-        aqiDescription = 'Everyone may experience health effects';
-    }
-    
-    document.getElementById('aqiValue').textContent = aqi;
-    document.getElementById('aqiLabel').textContent = aqiLabel;
-    document.getElementById('aqiDescription').textContent = aqiDescription;
-    
-    // Update individual components (if available)
-    if (aqiData.pm2_5) document.getElementById('pm25').textContent = `${Math.round(aqiData.pm2_5)} μg/m³`;
-    if (aqiData.pm10) document.getElementById('pm10').textContent = `${Math.round(aqiData.pm10)} μg/m³`;
-    if (aqiData.o3) document.getElementById('o3').textContent = `${Math.round(aqiData.o3)} μg/m³`;
-    if (aqiData.no2) document.getElementById('no2').textContent = `${Math.round(aqiData.no2)} μg/m³`;
+    const index = formatUsEpaIndex(aqiData['us-epa-index']);
+    document.getElementById('aqiValue').textContent = index.value;
+    document.getElementById('aqiLabel').textContent = index.label;
+    document.getElementById('aqiDescription').textContent = index.description;
+
+    const updateComponent = (id, value) => {
+        const numericValue = Number(value);
+        document.getElementById(id).textContent = value !== null && value !== undefined && value !== '' && Number.isFinite(numericValue)
+            ? `${Math.round(numericValue)} μg/m³`
+            : 'Unavailable';
+    };
+    updateComponent('pm25', aqiData.pm2_5);
+    updateComponent('pm10', aqiData.pm10);
+    updateComponent('o3', aqiData.o3);
+    updateComponent('no2', aqiData.no2);
 }
 
 function updateMap(lat, lon, locationName) {
